@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/p/pii-cloak
+      url: https://pypi.org/p/pii-cloak-sdk
     permissions:
       id-token: write # Required for PyPI Trusted Publishing (OIDC)
     steps:

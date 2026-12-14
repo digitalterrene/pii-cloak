@@ -1,6 +1,6 @@
 # Publishing `pii-cloak` to PyPI
 
-Once published to [PyPI](https://pypi.org/), any Python developer can install your package with `pip install pii-cloak` or `pip install "pii-cloak[api]"`.
+Once published to [PyPI](https://pypi.org/), any Python developer can install your package with `pip install pii-cloak-sdk` or `pip install "pii-cloak[api]"`.
 
 ---
 
@@ -18,7 +18,7 @@ This repository already includes [.github/workflows/release.yml](../.github/work
 
 1. Create an account (with 2FA enabled) at [pypi.org](https://pypi.org/account/register/).
 2. In PyPI, go to **Your Account → Publishing → Add a new pending publisher**:
-   - **PyPI Project Name:** `pii-cloak` (must match `name` in `pyproject.toml`)
+   - **PyPI Project Name:** `pii-cloak-sdk` (must match `name` in `pyproject.toml`)
    - **Owner:** `digitalterrene` (your GitHub org/username)
    - **Repository name:** `pii-cloak`
    - **Workflow name:** `release.yml`
@@ -58,6 +58,6 @@ twine upload dist/*
 ### Verify Installation
 
 ```bash
-pip install pii-cloak
+pip install pii-cloak-sdk
 python -c "import pii_cloak; print(pii_cloak.__version__)"
 ```

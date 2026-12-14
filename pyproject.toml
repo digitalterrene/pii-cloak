@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25.0"]
 build-backend = "hatchling.build"
 
 [project]
-name = "pii-cloak"
+name = "pii-cloak-sdk"
 version = "0.1.0"
 description = "Zero-egress, production-grade hybrid PII & NER masking library and FastAPI microservice with declarative policies, encrypted vaults, and chunk-safe streaming detokenization."
 readme = "README.md"
@@ -73,7 +73,7 @@ dev = [
   "types-PyYAML>=6.0.12",
 ]
 all = [
-  "pii-cloak[api,redis,spacy,gliner]",
+  "pii-cloak-sdk[api,redis,spacy,gliner]",
 ]
 
 [project.scripts]

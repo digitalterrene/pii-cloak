@@ -86,7 +86,7 @@ Once installed in the same environment as `pii-cloak`, `RecognizerRegistry(load_
 
 ### spaCy
 ```bash
-pip install "pii-cloak[spacy]"
+pip install "pii-cloak-sdk[spacy]"
 python -m spacy download en_core_web_sm
 ```
 ```python
@@ -100,7 +100,7 @@ engine = MaskingEngine(registry=reg)
 
 ### GLiNER (Zero-Shot Custom Entities)
 ```bash
-pip install "pii-cloak[gliner]"
+pip install "pii-cloak-sdk[gliner]"
 ```
 ```python
 from pii_cloak import MaskingEngine, RecognizerRegistry

@@ -55,7 +55,7 @@ Best for **Python apps** that want sub-millisecond masking directly in code with
 
 ```bash
 # Once published to PyPI:
-pip install pii-cloak
+pip install pii-cloak-sdk
 
 # Or install directly from GitHub / local source:
 pip install "git+https://github.com/digitalterrene/pii-cloak.git"
@@ -69,10 +69,10 @@ The core package stays lightweight (<20 MB) with zero heavy AI dependencies. Add
 
 | Install Command | What It Adds | When You Need It |
 | :--- | :--- | :--- |
-| `pip install "pii-cloak[api]"` | FastAPI, Uvicorn, Scalar `/reference`, Prometheus | Running the HTTP microservice locally without Docker |
-| `pip install "pii-cloak[redis]"` | Encrypted Redis TTL vault store | Sharing stateful `vault_id` sessions across multiple server replicas *(not needed with default stateless `vault_envelope`)* |
-| `pip install "pii-cloak[spacy]"` | spaCy ML NER adapter | Detecting names/orgs/locations in unstructured prose without trigger words |
-| `pip install "pii-cloak[gliner]"` | GLiNER zero-shot NER adapter | Detecting arbitrary custom entity labels (e.g. `"medical diagnosis"`, `"policy number"`) without retraining |
+| `pip install "pii-cloak-sdk[api]"` | FastAPI, Uvicorn, Scalar `/reference`, Prometheus | Running the HTTP microservice locally without Docker |
+| `pip install "pii-cloak-sdk[redis]"` | Encrypted Redis TTL vault store | Sharing stateful `vault_id` sessions across multiple server replicas *(not needed with default stateless `vault_envelope`)* |
+| `pip install "pii-cloak-sdk[spacy]"` | spaCy ML NER adapter | Detecting names/orgs/locations in unstructured prose without trigger words |
+| `pip install "pii-cloak-sdk[gliner]"` | GLiNER zero-shot NER adapter | Detecting arbitrary custom entity labels (e.g. `"medical diagnosis"`, `"policy number"`) without retraining |
 
 ```python
 from pii_cloak import EncryptedEnvelopeVault, MaskingEngine
