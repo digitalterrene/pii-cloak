@@ -7,9 +7,9 @@ from typing import Any
 
 import pytest
 
-from pii_shield.engine import MaskingEngine
-from pii_shield.policy import AVAILABLE_PRESETS, REDACTED_MARKER, load_preset_policy
-from pii_shield.vault import (
+from pii_cloak.engine import MaskingEngine
+from pii_cloak.policy import AVAILABLE_PRESETS, REDACTED_MARKER, load_preset_policy
+from pii_cloak.vault import (
     EncryptedEnvelopeVault,
     InMemoryVaultStore,
     RedisVaultStore,

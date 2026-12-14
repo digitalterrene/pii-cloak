@@ -1,6 +1,6 @@
 # Declarative Policy Authoring Guide
 
-PII Shield uses schema-aware and role-aware policies (YAML or JSON) so engineering and compliance teams can govern exact fields, nested JSON paths, and free-text entity types without changing application code.
+PII Cloak uses schema-aware and role-aware policies (YAML or JSON) so engineering and compliance teams can govern exact fields, nested JSON paths, and free-text entity types without changing application code.
 
 ---
 

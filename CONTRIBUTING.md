@@ -1,4 +1,4 @@
-# Contributing to PII Shield
+# Contributing to PII Cloak
 
 We welcome contributions from engineers, security researchers, and maintainers — especially new regional ID recognizers, compliance policy presets, and performance benchmarks.
 
@@ -17,7 +17,7 @@ All PRs must pass the following checks cleanly before review:
 ```bash
 ruff check src tests
 mypy src
-pytest --cov=pii_shield --cov-report=term-missing
+pytest --cov=pii_cloak --cov-report=term-missing
 ```
 
 ## Branching & Commit Conventions

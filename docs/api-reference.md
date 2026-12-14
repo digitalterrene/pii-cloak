@@ -1,6 +1,6 @@
 # API Reference
 
-Complete HTTP & streaming reference for the **PII Shield FastAPI Microservice**.
+Complete HTTP & streaming reference for the **PII Cloak FastAPI Microservice**.
 
 ### Interactive API Playgrounds (Built-in)
 - **`GET /reference`** — **Scalar Interactive API Reference** (modern playground with one-click Bearer Token auth, pre-filled examples, and live CRUD testing)
@@ -12,11 +12,11 @@ Complete HTTP & streaming reference for the **PII Shield FastAPI Microservice**.
 
 ## Authentication & Headers
 
-All `/v1/*` endpoints require Bearer token authentication (unless `PII_SHIELD_ALLOW_UNAUTHENTICATED=true` in local development):
+All `/v1/*` endpoints require Bearer token authentication (unless `PII_CLOAK_ALLOW_UNAUTHENTICATED=true` in local development):
 
 | Header | Required | Description |
 | :--- | :--- | :--- |
-| `Authorization` | Yes | `Bearer <PII_SHIELD_API_KEY>` (verified with constant-time `hmac.compare_digest`). |
+| `Authorization` | Yes | `Bearer <PII_CLOAK_API_KEY>` (verified with constant-time `hmac.compare_digest`). |
 | `Content-Type` | Yes (`POST`) | `application/json` |
 | `X-Tenant-ID` | Optional | Sub-tenant namespace (e.g. customer org ID) bound into AES-GCM AAD and vault keys. |
 
@@ -27,7 +27,7 @@ All `/v1/*` endpoints require Bearer token authentication (unless `PII_SHIELD_AL
 | `400 Bad Request` | Invalid preset, malformed/tampered/expired `vault_envelope`, wrong tenant, or JSON depth exceeded. |
 | `401 Unauthorized` | Missing, empty, or invalid Bearer token. |
 | `404 Not Found` | `vault_id` does not exist, expired, or was already consumed via `burn_after_read`. |
-| `413 Payload Too Large` | Payload exceeds `PII_SHIELD_MAX_TEXT_LENGTH`. |
+| `413 Payload Too Large` | Payload exceeds `PII_CLOAK_MAX_TEXT_LENGTH`. |
 | `503 Service Unavailable` | Auth keys not configured or Redis backend unreachable (`/health/ready`). |
 
 ---
@@ -127,7 +127,7 @@ Protects plain text **or** arbitrary nested JSON according to a compliance prese
 ---
 
 ### 3. `POST /v1/batch/mask`
-Masks an array of strings and/or JSON objects in one request (bounded by `PII_SHIELD_MAX_BATCH_SIZE`).
+Masks an array of strings and/or JSON objects in one request (bounded by `PII_CLOAK_MAX_BATCH_SIZE`).
 
 **Request:**
 ```json
@@ -219,4 +219,4 @@ Full tenant-scoped CRUD for custom masking policies (any policy created here can
 
 - `GET /health/live` → `{ "status": "ok" }`
 - `GET /health/ready` → `{ "status": "ready", "vault_backend": "envelope", "recognizers": 12 }`
-- `GET /metrics` → Prometheus exposition format (`pii_shield_requests_total`, `pii_shield_request_duration_seconds`, `pii_shield_entities_protected_total`).
+- `GET /metrics` → Prometheus exposition format (`pii_cloak_requests_total`, `pii_cloak_request_duration_seconds`, `pii_cloak_entities_protected_total`).

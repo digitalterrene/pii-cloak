@@ -1,18 +1,18 @@
 services:
-  pii-shield:
+  pii-cloak:
     build:
       context: .
       dockerfile: Dockerfile
     ports:
       - "8080:8080"
     environment:
-      PII_SHIELD_ENV: development
-      PII_SHIELD_API_KEYS: dev-local-key-change-in-production
-      PII_SHIELD_VAULT_SECRET_KEY: dev-vault-secret-key-32-bytes-minimum
-      PII_SHIELD_HASH_SECRET_KEY: dev-hash-secret-key-32-bytes-minimum
-      PII_SHIELD_VAULT_BACKEND: redis
-      PII_SHIELD_REDIS_URL: redis://redis:6379/0
-      PII_SHIELD_VAULT_TTL_SECONDS: 300
+      PII_CLOAK_ENV: development
+      PII_CLOAK_API_KEYS: dev-local-key-change-in-production
+      PII_CLOAK_VAULT_SECRET_KEY: dev-vault-secret-key-32-bytes-minimum
+      PII_CLOAK_HASH_SECRET_KEY: dev-hash-secret-key-32-bytes-minimum
+      PII_CLOAK_VAULT_BACKEND: redis
+      PII_CLOAK_REDIS_URL: redis://redis:6379/0
+      PII_CLOAK_VAULT_TTL_SECONDS: 300
     depends_on:
       redis:
         condition: service_healthy

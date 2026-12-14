@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25.0"]
 build-backend = "hatchling.build"
 
 [project]
-name = "pii-shield"
+name = "pii-cloak"
 version = "0.1.0"
 description = "Zero-egress, production-grade hybrid PII & NER masking library and FastAPI microservice with declarative policies, encrypted vaults, and chunk-safe streaming detokenization."
 readme = "README.md"
@@ -73,24 +73,24 @@ dev = [
   "types-PyYAML>=6.0.12",
 ]
 all = [
-  "pii-shield[api,redis,spacy,gliner]",
+  "pii-cloak[api,redis,spacy,gliner]",
 ]
 
 [project.scripts]
-pii-shield-api = "pii_shield.api.cli:main"
+pii-cloak-api = "pii_cloak.api.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/digitalterrene/pii-shield"
-Documentation = "https://github.com/digitalterrene/pii-shield#readme"
-Repository = "https://github.com/digitalterrene/pii-shield"
-Issues = "https://github.com/digitalterrene/pii-shield/issues"
+Homepage = "https://github.com/digitalterrene/pii-cloak"
+Documentation = "https://github.com/digitalterrene/pii-cloak#readme"
+Repository = "https://github.com/digitalterrene/pii-cloak"
+Issues = "https://github.com/digitalterrene/pii-cloak/issues"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/pii_shield"]
+packages = ["src/pii_cloak"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"src/pii_shield/policy/presets" = "pii_shield/policy/presets"
-"src/pii_shield/py.typed" = "pii_shield/py.typed"
+"src/pii_cloak/policy/presets" = "pii_cloak/policy/presets"
+"src/pii_cloak/py.typed" = "pii_cloak/py.typed"
 
 [tool.ruff]
 target-version = "py311"
@@ -110,7 +110,7 @@ strict = true
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
-packages = ["pii_shield"]
+packages = ["pii_cloak"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]

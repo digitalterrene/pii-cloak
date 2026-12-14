@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import pairwise
 
-from pii_shield.recognizers import (
+from pii_cloak.recognizers import (
     RecognizerRegistry,
     is_valid_credit_card,
     is_valid_iban,
@@ -13,9 +13,9 @@ from pii_shield.recognizers import (
     passes_luhn,
     shannon_entropy,
 )
-from pii_shield.recognizers.gliner_adapter import GlinerRecognizer
-from pii_shield.recognizers.spacy_adapter import SpacyRecognizer
-from pii_shield.types import EntityType
+from pii_cloak.recognizers.gliner_adapter import GlinerRecognizer
+from pii_cloak.recognizers.spacy_adapter import SpacyRecognizer
+from pii_cloak.types import EntityType
 
 
 def test_checksum_validators() -> None:

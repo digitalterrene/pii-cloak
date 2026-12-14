@@ -1,6 +1,6 @@
 /**
- * Go client example consuming the PII Shield FastAPI backend (mask + unmask).
- * Run: PII_SHIELD_URL=http://localhost:8080 PII_SHIELD_API_KEY=... go run main.go
+ * Go client example consuming the PII Cloak FastAPI backend (mask + unmask).
+ * Run: PII_CLOAK_URL=http://localhost:8080 PII_CLOAK_API_KEY=... go run main.go
  */
 package main
 
@@ -60,11 +60,11 @@ func postJSON(baseURL, path, apiKey string, body any, out any) error {
 }
 
 func main() {
-	baseURL := os.Getenv("PII_SHIELD_URL")
+	baseURL := os.Getenv("PII_CLOAK_URL")
 	if baseURL == "" {
 		baseURL = "http://localhost:8080"
 	}
-	apiKey := os.Getenv("PII_SHIELD_API_KEY")
+	apiKey := os.Getenv("PII_CLOAK_API_KEY")
 
 	var masked maskResponse
 	err := postJSON(baseURL, "/v1/mask", apiKey, maskRequest{

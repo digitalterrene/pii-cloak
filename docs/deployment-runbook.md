@@ -1,6 +1,6 @@
 # Production Deployment Runbook
 
-This runbook covers deploying **PII Shield** cleanly across Docker, Coolify, and Kubernetes.
+This runbook covers deploying **PII Cloak** cleanly across Docker, Coolify, and Kubernetes.
 
 ---
 
@@ -18,21 +18,21 @@ python -c "import secrets; print('HASH_SECRET=' + secrets.token_urlsafe(32))"
 
 ## 2. Option A — Docker / Coolify Deployment (Recommended for Fast Setup)
 
-1. Create a new **Dockerfile** application in Coolify pointing to the `pii-shield` repository (`Dockerfile` at repo root).
+1. Create a new **Dockerfile** application in Coolify pointing to the `pii-cloak` repository (`Dockerfile` at repo root).
 2. Configure port `8080` and attach your HTTPS domain (e.g. `https://pii.yourdomain.com`).
 3. Set production environment variables in Coolify Secrets:
 
 | Variable | Recommended Production Value |
 | :--- | :--- |
-| `PII_SHIELD_ENV` | `production` |
-| `PII_SHIELD_API_KEYS` | `<comma-separated 32-byte tokens>` |
-| `PII_SHIELD_ALLOW_UNAUTHENTICATED` | `false` |
-| `PII_SHIELD_VAULT_SECRET_KEY` | `<32-byte secret>` |
-| `PII_SHIELD_HASH_SECRET_KEY` | `<32-byte secret>` |
-| `PII_SHIELD_VAULT_BACKEND` | `envelope` (zero-state) or `redis` |
-| `PII_SHIELD_VAULT_TTL_SECONDS` | `300` |
-| `PII_SHIELD_DEFAULT_PRESET` | `popia` / `gdpr` / `strict_llm` / `default` |
-| `PII_SHIELD_DEFAULT_PHONE_REGIONS` | `ZA,US,GB` (adjust to your target markets) |
+| `PII_CLOAK_ENV` | `production` |
+| `PII_CLOAK_API_KEYS` | `<comma-separated 32-byte tokens>` |
+| `PII_CLOAK_ALLOW_UNAUTHENTICATED` | `false` |
+| `PII_CLOAK_VAULT_SECRET_KEY` | `<32-byte secret>` |
+| `PII_CLOAK_HASH_SECRET_KEY` | `<32-byte secret>` |
+| `PII_CLOAK_VAULT_BACKEND` | `envelope` (zero-state) or `redis` |
+| `PII_CLOAK_VAULT_TTL_SECONDS` | `300` |
+| `PII_CLOAK_DEFAULT_PRESET` | `popia` / `gdpr` / `strict_llm` / `default` |
+| `PII_CLOAK_DEFAULT_PHONE_REGIONS` | `ZA,US,GB` (adjust to your target markets) |
 
 4. Configure Healthcheck in Coolify:
    - Path: `/health/ready`
@@ -100,6 +100,6 @@ curl -sf -X POST "$BASE_URL/v1/mask" \
 
 ## 6. Rollback Procedure
 
-1. Re-deploy the last known-good immutable container digest/tag in Coolify or Kubernetes (`kubectl rollout undo deployment/pii-shield`).
+1. Re-deploy the last known-good immutable container digest/tag in Coolify or Kubernetes (`kubectl rollout undo deployment/pii-cloak`).
 2. Verify `/health/ready` returns `200 OK` and Prometheus 5xx rate returns to `0%`.
-3. Do **not** rotate `PII_SHIELD_VAULT_SECRET_KEY` during an emergency rollback unless key compromise is suspected, so active in-flight envelopes remain decryptable during the TTL window.
+3. Do **not** rotate `PII_CLOAK_VAULT_SECRET_KEY` during an emergency rollback unless key compromise is suspected, so active in-flight envelopes remain decryptable during the TTL window.

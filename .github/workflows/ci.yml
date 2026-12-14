@@ -37,7 +37,7 @@ jobs:
         run: mypy src
 
       - name: Run unit & integration tests with coverage
-        run: pytest --cov=pii_shield --cov-report=term-missing
+        run: pytest --cov=pii_cloak --cov-report=term-missing
 
   docker-build:
     name: Verify Multi-Stage Docker Build

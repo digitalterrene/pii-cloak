@@ -1,4 +1,4 @@
-# PII Shield
+# PII Cloak
 
 **Zero-egress, production-grade hybrid PII & NER masking SDK and FastAPI microservice.**
 
@@ -6,37 +6,76 @@ Protect personal data before it leaves your infrastructure to LLMs, analytics pi
 
 ---
 
-## Why PII Shield?
+## Why PII Cloak?
 
-| Capability | PII Shield |
+| Capability | PII Cloak |
 | :--- | :--- |
 | **Dual Mode** | Embed directly as a lightweight Python SDK **or** deploy as a horizontally scalable FastAPI microservice. |
 | **Zero Heavy Deps by Default** | Core ships sub-millisecond checksum-validated recognizers (`EMAIL`, `PHONE`, `CREDIT_CARD` Luhn+IIN, `IBAN` MOD-97, `SA_ID`, `SSN`, `PASSPORT`, `DOB`, `IP_ADDRESS`, `API_SECRET`, `ADDRESS`, contextual `PERSON`). |
-| **Pluggable ML NER** | Opt in to `[spacy]` or `[gliner]` (zero-shot custom entity labels) — or publish community plugins via `pii_shield.recognizers` entry points. |
+| **Pluggable ML NER** | Opt in to `[spacy]` or `[gliner]` (zero-shot custom entity labels) — or publish community plugins via `pii_cloak.recognizers` entry points. |
 | **Schema- & Role-Aware Policies** | Declarative YAML/JSON policies with dot-path rules (`personalInfo.email`, `items[].notes`), `allowlist`/`denylist` modes, and compliance presets (`default`, `strict_llm`, `popia`, `gdpr`). |
 | **Zero-Trust Encrypted Vaults** | Stateless **AES-256-GCM encrypted envelopes** (zero server storage), in-memory TTL, or encrypted **Redis TTL** vaults with `burn_after_read` and tenant AAD binding. |
 | **Streaming Detokenizer** | Buffers trailing partial `[[PII_...` tokens across arbitrary SSE/LLM token chunk boundaries so live UI streams never break. |
 
 ---
 
-## 60-Second Quickstart
+## 60-Second Quickstart — Choose Your Mode
 
-### 1. Python SDK (In-Process)
+PII Cloak is **one codebase** that you can run either as a **standalone HTTP backend service** (for React, Next.js, Node, Go, PHP, etc.) or embed directly as a **Python library**.
+
+### Option A: Standalone FastAPI Backend Service (Docker — No Python Setup Required)
+
+Best for **React, Next.js, Node, Go, or multi-service teams**. Everything needed for the API (`FastAPI`, `Uvicorn`, `Scalar` docs, `Redis` client) is already built into the Docker image.
 
 ```bash
-pip install pii-shield
-# Or from source using requirements.txt:
-pip install -r requirements.txt
-
-# Optional extras:
-pip install "pii-shield[api]"     # FastAPI microservice + Prometheus metrics
-pip install "pii-shield[redis]"   # Encrypted distributed Redis TTL vault
-pip install "pii-shield[spacy]"   # spaCy NER backend
-pip install "pii-shield[gliner]"  # GLiNER zero-shot NER backend
+git clone https://github.com/digitalterrene/pii-cloak.git
+cd pii-cloak
+cp .env.example .env
+# Edit .env with your generated API key & vault secret
+docker compose up --build
 ```
 
+```bash
+curl -X POST http://localhost:8080/v1/mask \
+  -H "Authorization: Bearer dev-local-key-change-in-production" \
+  -H "Content-Type: application/json" \
+  -d '{"payload": "Email sarah@example.co.za about invoice #42", "preset": "default"}'
+```
+
+Interactive API documentation & live request playgrounds (with built-in **Bearer Token** auth and full **Policy CRUD**):
+- **Scalar Interactive Reference:** `http://localhost:8080/reference`
+- **Swagger UI:** `http://localhost:8080/docs`
+- **ReDoc:** `http://localhost:8080/redoc`
+
+---
+
+### Option B: Python Library / SDK (In-Process)
+
+Best for **Python apps** that want sub-millisecond masking directly in code without an extra network hop.
+
+```bash
+# Once published to PyPI:
+pip install pii-cloak
+
+# Or install directly from GitHub / local source:
+pip install "git+https://github.com/digitalterrene/pii-cloak.git"
+# Or from a cloned repo:
+pip install -r requirements.txt
+```
+
+#### Optional Add-On Plugins (Install Only What You Need)
+
+The core package stays lightweight (<20 MB) with zero heavy AI dependencies. Add optional plugins only when you need them:
+
+| Install Command | What It Adds | When You Need It |
+| :--- | :--- | :--- |
+| `pip install "pii-cloak[api]"` | FastAPI, Uvicorn, Scalar `/reference`, Prometheus | Running the HTTP microservice locally without Docker |
+| `pip install "pii-cloak[redis]"` | Encrypted Redis TTL vault store | Sharing stateful `vault_id` sessions across multiple server replicas *(not needed with default stateless `vault_envelope`)* |
+| `pip install "pii-cloak[spacy]"` | spaCy ML NER adapter | Detecting names/orgs/locations in unstructured prose without trigger words |
+| `pip install "pii-cloak[gliner]"` | GLiNER zero-shot NER adapter | Detecting arbitrary custom entity labels (e.g. `"medical diagnosis"`, `"policy number"`) without retraining |
+
 ```python
-from pii_shield import EncryptedEnvelopeVault, MaskingEngine
+from pii_cloak import EncryptedEnvelopeVault, MaskingEngine
 
 engine = MaskingEngine(
     envelope_vault=EncryptedEnvelopeVault("replace-with-32-byte-secret-key!")
@@ -62,26 +101,6 @@ restored = engine.unmask(
 )
 ```
 
-### 2. FastAPI Microservice (Docker / Local)
-
-```bash
-cp .env.example .env
-# Edit .env with your generated API key & vault secret
-docker compose up --build
-```
-
-```bash
-curl -X POST http://localhost:8080/v1/mask \
-  -H "Authorization: Bearer dev-local-key-change-in-production" \
-  -H "Content-Type: application/json" \
-  -d '{"payload": "Email sarah@example.co.za about invoice #42", "preset": "default"}'
-```
-
-Interactive API documentation & live request playgrounds (with built-in **Bearer Token** auth and full **Policy CRUD**):
-- **Scalar Interactive Reference:** `http://localhost:8080/reference`
-- **Swagger UI:** `http://localhost:8080/docs`
-- **ReDoc:** `http://localhost:8080/redoc`
-
 ---
 
 ## API Overview
@@ -102,7 +121,7 @@ Interactive API documentation & live request playgrounds (with built-in **Bearer
 
 ## Multi-Language & Frontend Examples
 
-- **React + TypeScript Client & Playground:** [examples/react/piiShieldClient.ts](./examples/react/piiShieldClient.ts) & [examples/react/PiiShieldPlayground.tsx](./examples/react/PiiShieldPlayground.tsx)
+- **React + TypeScript Client & Playground:** [examples/react/piiCloakClient.ts](./examples/react/piiCloakClient.ts) & [examples/react/PiiCloakPlayground.tsx](./examples/react/PiiCloakPlayground.tsx)
 - **Go Client:** [examples/go/main.go](./examples/go/main.go)
 - **cURL CRUD Walkthrough:** [examples/curl/walkthrough.sh](./examples/curl/walkthrough.sh)
 - **Python SDK Quickstart:** [examples/sdk_quickstart.py](./examples/sdk_quickstart.py)
@@ -119,6 +138,7 @@ Interactive API documentation & live request playgrounds (with built-in **Bearer
 - [docs/operations-runbook.md](./docs/operations-runbook.md) — Day-2 SRE runbooks (key rotation, Redis failover, latency & tuning)
 - [docs/development-guide.md](./docs/development-guide.md) — Local setup, recognizer plugins, and spaCy/GLiNER guides
 - [docs/policies.md](./docs/policies.md) — Declarative YAML/JSON policy reference & presets
+- [docs/publishing-to-pypi.md](./docs/publishing-to-pypi.md) — Publishing `pii-cloak` to PyPI (GitHub Trusted Publishing & manual)
 - [examples/sdk_quickstart.py](./examples/sdk_quickstart.py) — Runnable Python SDK + streaming quickstart
 - [CONTRIBUTING.md](./CONTRIBUTING.md) — Contribution workflow and quality gates
 - [SECURITY.md](./SECURITY.md) — Responsible disclosure and threat model

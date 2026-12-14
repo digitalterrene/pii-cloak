@@ -8,8 +8,8 @@ import logging
 import pytest
 from fastapi.testclient import TestClient
 
-from pii_shield.api.app import create_app
-from pii_shield.config import Settings
+from pii_cloak.api.app import create_app
+from pii_cloak.config import Settings
 
 
 def _make_client(*, vault_backend: str = "envelope") -> TestClient:
@@ -33,7 +33,7 @@ def test_health_and_metrics_endpoints() -> None:
 
     metrics = client.get("/metrics")
     assert metrics.status_code == 200
-    assert "pii_shield_requests_total" in metrics.text
+    assert "pii_cloak_requests_total" in metrics.text
 
 
 def test_auth_rejects_missing_or_wrong_bearer_token() -> None:

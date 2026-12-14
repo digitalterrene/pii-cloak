@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pii_shield import EncryptedEnvelopeVault, MaskingEngine
+from pii_cloak import EncryptedEnvelopeVault, MaskingEngine
 
 
 def main() -> None:

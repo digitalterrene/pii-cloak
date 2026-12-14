@@ -2,9 +2,9 @@
 
 ## Golden Security Rule: Always Use a Backend-for-Frontend (BFF) Proxy
 
-**Never call PII Shield directly from browser JavaScript with `PII_SHIELD_API_KEYS`.**
+**Never call PII Cloak directly from browser JavaScript with `PII_CLOAK_API_KEYS`.**
 API keys in frontend bundles can be extracted via DevTools. Always proxy requests through your server layer (Next.js App Router Route Handler, Express, FastAPI BFF, or Cloudflare Worker) so:
-1. `PII_SHIELD_API_KEY` stays strictly server-side.
+1. `PII_CLOAK_API_KEY` stays strictly server-side.
 2. Your backend derives `X-Tenant-ID` from the authenticated user's session (preventing tenant spoofing).
 3. Raw PII is masked on your server before any call to OpenAI / Anthropic / Gemini, and unmasked on the way back to the browser.
 
@@ -12,7 +12,7 @@ API keys in frontend bundles can be extracted via DevTools. Always proxy request
 sequenceDiagram
     participant Browser as React / Next.js UI
     participant BFF as Next.js API Route (Server)
-    participant Shield as PII Shield (FastAPI)
+    participant Shield as PII Cloak (FastAPI)
     participant LLM as External LLM
 
     Browser->>BFF: POST /api/ai/chat (prompt with PII)
@@ -32,18 +32,18 @@ sequenceDiagram
 ```ts
 import { NextResponse } from "next/server";
 
-const PII_SHIELD_URL = process.env.PII_SHIELD_URL!; // e.g. https://pii.yourdomain.com
-const PII_SHIELD_API_KEY = process.env.PII_SHIELD_API_KEY!;
+const PII_CLOAK_URL = process.env.PII_CLOAK_URL!; // e.g. https://pii.yourdomain.com
+const PII_CLOAK_API_KEY = process.env.PII_CLOAK_API_KEY!;
 
 export async function POST(req: Request) {
   // Replace with your real auth/session check (NextAuth, Clerk, JWT, etc.)
   const tenantId = "user_123";
   const body = await req.json();
 
-  const upstream = await fetch(`${PII_SHIELD_URL}/v1/mask`, {
+  const upstream = await fetch(`${PII_CLOAK_URL}/v1/mask`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${PII_SHIELD_API_KEY}`,
+      Authorization: `Bearer ${PII_CLOAK_API_KEY}`,
       "Content-Type": "application/json",
       "X-Tenant-ID": tenantId,
     },
@@ -123,10 +123,10 @@ export async function streamUnmask(
   vaultEnvelope: string,
   onDelta: (text: string) => void
 ) {
-  const res = await fetch(`${process.env.PII_SHIELD_URL}/v1/unmask/stream`, {
+  const res = await fetch(`${process.env.PII_CLOAK_URL}/v1/unmask/stream`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${process.env.PII_SHIELD_API_KEY}`,
+      Authorization: `Bearer ${process.env.PII_CLOAK_API_KEY}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ chunks, vault_envelope: vaultEnvelope }),

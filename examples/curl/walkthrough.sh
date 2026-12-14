@@ -2,8 +2,8 @@
 # End-to-end cURL walkthrough: Policy CRUD -> Mask -> Unmask -> Delete Policy
 set -euo pipefail
 
-BASE_URL="${PII_SHIELD_URL:-http://localhost:8080}"
-API_KEY="${PII_SHIELD_API_KEY:-dev-local-key-change-in-production}"
+BASE_URL="${PII_CLOAK_URL:-http://localhost:8080}"
+API_KEY="${PII_CLOAK_API_KEY:-dev-local-key-change-in-production}"
 
 echo "=== 1. Create Custom Policy (POST /v1/policies) ==="
 curl -sf -X POST "$BASE_URL/v1/policies" \
