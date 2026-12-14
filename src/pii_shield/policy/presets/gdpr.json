@@ -1,0 +1,32 @@
+{
+  "version": "1.0.0",
+  "name": "gdpr",
+  "description": "EU GDPR data-minimization preset: pseudonymizes direct identifiers and masks special-category/financial identifiers.",
+  "mode": "denylist",
+  "default_unknown_field_action": "scan",
+  "fields": {
+    "password": { "action": "deny" },
+    "iban": { "action": "deny" },
+    "passportNumber": { "action": "deny" },
+    "dateOfBirth": { "action": "mask" },
+    "ipAddress": { "action": "hash" },
+    "email": { "action": "tokenize", "entity_type": "EMAIL" },
+    "phone": { "action": "tokenize", "entity_type": "PHONE" },
+    "fullName": { "action": "tokenize", "entity_type": "PERSON" },
+    "address": { "action": "tokenize", "entity_type": "ADDRESS" }
+  },
+  "entities": {
+    "API_SECRET": "deny",
+    "CREDIT_CARD": "deny",
+    "IBAN": "mask",
+    "SSN": "deny",
+    "SA_ID": "mask",
+    "PASSPORT": "mask",
+    "DOB": "mask",
+    "EMAIL": "tokenize",
+    "PHONE": "tokenize",
+    "IP_ADDRESS": "hash",
+    "ADDRESS": "tokenize",
+    "PERSON": "tokenize"
+  }
+}

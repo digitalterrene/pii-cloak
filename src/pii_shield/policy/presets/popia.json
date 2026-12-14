@@ -1,0 +1,36 @@
+{
+  "version": "1.0.0",
+  "name": "popia",
+  "description": "South Africa POPIA-aligned preset: strict protection for SA ID numbers, contact details, financial identifiers, and personal names.",
+  "mode": "denylist",
+  "default_unknown_field_action": "scan",
+  "fields": {
+    "idNumber": { "action": "deny" },
+    "saId": { "action": "deny" },
+    "nationalId": { "action": "deny" },
+    "passportNumber": { "action": "deny" },
+    "dateOfBirth": { "action": "deny" },
+    "bankAccount": { "action": "deny" },
+    "password": { "action": "deny" },
+    "firstName": { "action": "tokenize", "entity_type": "PERSON" },
+    "lastName": { "action": "tokenize", "entity_type": "PERSON" },
+    "email": { "action": "tokenize", "entity_type": "EMAIL" },
+    "phone": { "action": "tokenize", "entity_type": "PHONE" },
+    "whatsapp": { "action": "tokenize", "entity_type": "PHONE" },
+    "physicalAddress": { "action": "tokenize", "entity_type": "ADDRESS" }
+  },
+  "entities": {
+    "SA_ID": "mask",
+    "API_SECRET": "deny",
+    "CREDIT_CARD": "deny",
+    "SSN": "deny",
+    "IBAN": "mask",
+    "PASSPORT": "mask",
+    "DOB": "mask",
+    "EMAIL": "tokenize",
+    "PHONE": "tokenize",
+    "IP_ADDRESS": "mask",
+    "ADDRESS": "tokenize",
+    "PERSON": "tokenize"
+  }
+}

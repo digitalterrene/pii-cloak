@@ -1,0 +1,13 @@
+# Production dependencies (core + FastAPI microservice + Redis vault)
+# Mirrors pyproject.toml `[project.dependencies]` + `[api,redis]` extras.
+pydantic>=2.9.0,<3.0.0
+pydantic-settings>=2.6.0,<3.0.0
+pyyaml>=6.0.2,<7.0.0
+cryptography>=43.0.0,<47.0.0
+phonenumbers>=8.13.45,<10.0.0
+fastapi>=0.115.0,<1.0.0
+uvicorn[standard]>=0.32.0,<1.0.0
+structlog>=24.4.0,<26.0.0
+prometheus-client>=0.21.0,<1.0.0
+scalar-fastapi>=1.0.0,<2.0.0
+redis>=5.2.0,<7.0.0

@@ -1,0 +1,28 @@
+{
+  "version": "1.0.0",
+  "name": "strict_llm",
+  "description": "Zero-trust allowlist policy for high-sensitivity LLM prompts. Strips unknown fields and masks/denies all direct identifiers.",
+  "mode": "allowlist",
+  "default_unknown_field_action": "deny",
+  "fields": {
+    "prompt": { "action": "scan" },
+    "message": { "action": "scan" },
+    "content": { "action": "scan" },
+    "title": { "action": "allow" },
+    "skills": { "action": "allow" }
+  },
+  "entities": {
+    "API_SECRET": "deny",
+    "CREDIT_CARD": "deny",
+    "SSN": "deny",
+    "SA_ID": "mask",
+    "IBAN": "mask",
+    "PASSPORT": "mask",
+    "DOB": "mask",
+    "EMAIL": "tokenize",
+    "PHONE": "tokenize",
+    "IP_ADDRESS": "mask",
+    "ADDRESS": "mask",
+    "PERSON": "tokenize"
+  }
+}

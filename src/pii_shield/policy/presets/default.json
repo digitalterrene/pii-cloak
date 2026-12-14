@@ -1,0 +1,65 @@
+{
+  "version": "1.0.0",
+  "name": "default",
+  "description": "Balanced AI Data Governance & PII Shield policy: denies secrets/credentials, tokenizes personal identifiers reversibly, and scans free-text fields.",
+  "mode": "denylist",
+  "default_unknown_field_action": "scan",
+  "fields": {
+    "password": { "action": "deny" },
+    "passwordHash": { "action": "deny" },
+    "resetToken": { "action": "deny" },
+    "refreshToken": { "action": "deny" },
+    "accessToken": { "action": "deny" },
+    "secret": { "action": "deny" },
+    "apiKey": { "action": "deny" },
+    "ssn": { "action": "deny" },
+    "idNumber": { "action": "deny" },
+    "nationalId": { "action": "deny" },
+    "saId": { "action": "deny" },
+    "passportNumber": { "action": "deny" },
+    "iban": { "action": "deny" },
+    "bankAccount": { "action": "deny" },
+    "firstName": { "action": "tokenize", "entity_type": "PERSON" },
+    "lastName": { "action": "tokenize", "entity_type": "PERSON" },
+    "fullName": { "action": "tokenize", "entity_type": "PERSON" },
+    "email": { "action": "tokenize", "entity_type": "EMAIL" },
+    "emailAddress": { "action": "tokenize", "entity_type": "EMAIL" },
+    "phone": { "action": "tokenize", "entity_type": "PHONE" },
+    "phoneNumber": { "action": "tokenize", "entity_type": "PHONE" },
+    "mobile": { "action": "tokenize", "entity_type": "PHONE" },
+    "address": { "action": "tokenize", "entity_type": "ADDRESS" },
+    "streetAddress": { "action": "tokenize", "entity_type": "ADDRESS" }
+  },
+  "entities": {
+    "API_SECRET": "deny",
+    "CREDIT_CARD": "deny",
+    "SSN": "deny",
+    "EMAIL": "tokenize",
+    "SA_ID": "tokenize",
+    "IBAN": "tokenize",
+    "PASSPORT": "tokenize",
+    "DOB": "tokenize",
+    "PHONE": "tokenize",
+    "IP_ADDRESS": "mask",
+    "ADDRESS": "tokenize",
+    "PERSON": "tokenize"
+  },
+  "roles": {
+    "default": {},
+    "strict": {
+      "mode": "allowlist",
+      "fields": {
+        "email": { "action": "deny" },
+        "phone": { "action": "deny" }
+      }
+    },
+    "analytics": {
+      "entities": {
+        "EMAIL": "hash",
+        "PHONE": "hash",
+        "PERSON": "mask",
+        "IP_ADDRESS": "hash"
+      }
+    }
+  }
+}
