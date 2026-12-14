@@ -88,10 +88,6 @@ Issues = "https://github.com/digitalterrene/pii-cloak/issues"
 [tool.hatch.build.targets.wheel]
 packages = ["src/pii_cloak"]
 
-[tool.hatch.build.targets.wheel.force-include]
-"src/pii_cloak/policy/presets" = "pii_cloak/policy/presets"
-"src/pii_cloak/py.typed" = "pii_cloak/py.typed"
-
 [tool.ruff]
 target-version = "py311"
 line-length = 100
