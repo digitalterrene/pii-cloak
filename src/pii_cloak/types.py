@@ -14,6 +14,8 @@ class EntityType(StrEnum):
     API_SECRET = "API_SECRET"  # noqa: S105
     EMAIL = "EMAIL"
     SA_ID = "SA_ID"
+    TAX_ID = "TAX_ID"
+    BANK_ACCOUNT = "BANK_ACCOUNT"
     CREDIT_CARD = "CREDIT_CARD"
     IBAN = "IBAN"
     SSN = "SSN"

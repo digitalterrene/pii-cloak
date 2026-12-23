@@ -6,7 +6,7 @@ import secrets
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -30,9 +30,13 @@ class Settings(BaseSettings):
     api_keys: str = ""
     allow_unauthenticated: bool = False
 
-    # Cryptography (ephemeral random defaults for local SDK usage; MUST be set in prod)
-    vault_secret_key: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
-    hash_secret_key: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
+    # Cryptography (ephemeral random defaults outside prod; MUST be >= 32 chars in prod)
+    vault_secret_key: str = Field(default="")
+    vault_previous_keys: str = ""
+    hash_secret_key: str = Field(default="")
+
+    # API Documentation
+    enable_api_docs: bool = True
 
     # Vault
     vault_backend: Literal["envelope", "memory", "redis"] = "envelope"
@@ -57,6 +61,30 @@ class Settings(BaseSettings):
     @classmethod
     def _upper_log_level(cls, v: str) -> str:
         return v.strip().upper()
+
+    @model_validator(mode="after")
+    def _validate_production_secrets(self) -> Settings:
+        if self.env == "production":
+            if not self.vault_secret_key or len(self.vault_secret_key) < 32:
+                raise ValueError(
+                    "PII_CLOAK_VAULT_SECRET_KEY must be explicitly set and at least 32 characters "
+                    "long when PII_CLOAK_ENV=production."
+                )
+            if not self.hash_secret_key or len(self.hash_secret_key) < 32:
+                raise ValueError(
+                    "PII_CLOAK_HASH_SECRET_KEY must be explicitly set and at least 32 characters "
+                    "long when PII_CLOAK_ENV=production."
+                )
+        else:
+            if not self.vault_secret_key:
+                self.vault_secret_key = secrets.token_urlsafe(32)
+            if not self.hash_secret_key:
+                self.hash_secret_key = secrets.token_urlsafe(32)
+        return self
+
+    @property
+    def parsed_vault_previous_keys(self) -> list[str]:
+        return [k.strip() for k in self.vault_previous_keys.split(",") if k.strip()]
 
     @property
     def parsed_api_keys(self) -> list[str]:

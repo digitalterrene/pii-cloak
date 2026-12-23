@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import math
 import re
 from collections import Counter
@@ -46,15 +47,26 @@ def passes_luhn(digits_only: str) -> bool:
 
 
 def is_valid_south_african_id(raw: str) -> bool:
-    """Validates a 13-digit South African ID number (YYMMDD + citizenship + Luhn)."""
+    """Validates a 13-digit South African ID number (real YYMMDD date + citizenship + Luhn)."""
     if not _SA_ID_RE.match(raw):
         return False
+    yy = int(raw[0:2])
     month = int(raw[2:4])
     day = int(raw[4:6])
     citizenship = raw[10]
-    if month < 1 or month > 12 or day < 1 or day > 31:
-        return False
     if citizenship not in ("0", "1"):
+        return False
+    # Accept if YYMMDD is a valid calendar date in either the 1900s or 2000s
+    # (rejects impossible dates such as 990230 or 000431).
+    valid_date = False
+    for century in (1900, 2000):
+        try:
+            datetime.date(century + yy, month, day)
+            valid_date = True
+            break
+        except ValueError:
+            continue
+    if not valid_date:
         return False
     return passes_luhn(raw)
 

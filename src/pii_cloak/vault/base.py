@@ -34,6 +34,8 @@ class StreamDetokenizer:
     def __init__(self, token_to_value: dict[str, str]) -> None:
         self._token_to_value = token_to_value
         self._buffer = ""
+        longest_token = max((len(k) for k in token_to_value), default=0)
+        self._max_partial_len = max(MAX_PARTIAL_TOKEN_LEN, longest_token + len(TOKEN_PREFIX))
 
     def push(self, chunk: str) -> str:
         """Processes an incoming chunk and emits the safe detokenized prefix."""
@@ -43,7 +45,7 @@ class StreamDetokenizer:
         self._buffer += chunk
         self._buffer = detokenize_text(self._buffer, self._token_to_value)
 
-        search_start = max(0, len(self._buffer) - MAX_PARTIAL_TOKEN_LEN)
+        search_start = max(0, len(self._buffer) - self._max_partial_len)
         for idx in range(search_start, len(self._buffer)):
             if self._buffer[idx] != "[":
                 continue

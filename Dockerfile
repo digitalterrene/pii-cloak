@@ -1,4 +1,6 @@
 # Multi-stage production Dockerfile for PII Cloak (non-root, slim, zero-egress)
+# Tip: Pin `python:3.12-slim@sha256:<digest>` in release CI for reproducible builds,
+# and pass `--no-install-recommends` if adding OS packages via `apt-get install`.
 FROM python:3.12-slim AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

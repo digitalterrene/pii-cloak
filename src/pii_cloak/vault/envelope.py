@@ -6,6 +6,7 @@ import base64
 import json
 import os
 import time
+from collections.abc import Sequence
 from typing import Any
 
 from cryptography.exceptions import InvalidTag
@@ -28,19 +29,27 @@ class EncryptedEnvelopeVault:
     tamper-evident `vault_envelope` string bound to their `tenant_id` and expiry timestamp.
     """
 
-    def __init__(self, secret_key: str) -> None:
+    def __init__(
+        self,
+        secret_key: str,
+        *,
+        previous_keys: Sequence[str] | None = None,
+    ) -> None:
         if not secret_key or len(secret_key) < 16:
             raise ValueError("vault_secret_key must be at least 16 characters long")
         self._master_key = secret_key.encode("utf-8")
+        self._previous_keys: tuple[bytes, ...] = tuple(
+            k.encode("utf-8") for k in (previous_keys or ()) if k and len(k) >= 16
+        )
 
-    def _derive_key(self, salt: bytes) -> bytes:
+    def _derive_key(self, salt: bytes, master_key: bytes | None = None) -> bytes:
         hkdf = HKDF(
             algorithm=hashes.SHA256(),
             length=32,
             salt=salt,
             info=b"pii-cloak-vault-envelope-v1",
         )
-        return hkdf.derive(self._master_key)
+        return hkdf.derive(master_key if master_key is not None else self._master_key)
 
     def seal(
         self,
@@ -86,16 +95,33 @@ class EncryptedEnvelopeVault:
         salt = raw[1:17]
         nonce = raw[17 : 17 + _NONCE_BYTES]
         ciphertext = raw[17 + _NONCE_BYTES :]
-        key = self._derive_key(salt)
         aad = f"v{version}:{tenant_id}".encode()
 
-        try:
-            plaintext = AESGCM(key).decrypt(nonce, ciphertext, aad)
-        except InvalidTag as exc:
-            raise VaultEnvelopeError("Vault envelope authentication failed") from exc
+        plaintext: bytes | None = None
+        for candidate_key in (self._master_key, *self._previous_keys):
+            key = self._derive_key(salt, master_key=candidate_key)
+            try:
+                plaintext = AESGCM(key).decrypt(nonce, ciphertext, aad)
+                break
+            except InvalidTag:
+                continue
 
-        data: dict[str, Any] = json.loads(plaintext.decode("utf-8"))
-        exp = int(data.get("exp", 0))
+        if plaintext is None:
+            raise VaultEnvelopeError("Vault envelope authentication failed")
+
+        try:
+            data: Any = json.loads(plaintext.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError) as exc:
+            raise VaultEnvelopeError("Vault envelope payload is corrupted") from exc
+
+        if not isinstance(data, dict):
+            raise VaultEnvelopeError("Vault envelope payload is invalid")
+
+        try:
+            exp = int(data.get("exp", 0))
+        except (ValueError, TypeError) as exc:
+            raise VaultEnvelopeError("Vault envelope expiry is invalid") from exc
+
         if exp < int(time.time()):
             raise VaultEnvelopeError("Vault envelope has expired")
 

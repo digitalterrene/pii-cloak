@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+from collections.abc import Sequence
 from typing import Any
 
 from pii_cloak.vault.envelope import EncryptedEnvelopeVault, VaultEnvelopeError
@@ -21,10 +22,11 @@ class RedisVaultStore:
         redis_url: str,
         *,
         secret_key: str,
+        previous_keys: Sequence[str] | None = None,
         key_prefix: str = "pii_cloak:vault",
         redis_client: Any | None = None,
     ) -> None:
-        self._crypto = EncryptedEnvelopeVault(secret_key)
+        self._crypto = EncryptedEnvelopeVault(secret_key, previous_keys=previous_keys)
         self._key_prefix = key_prefix
         if redis_client is not None:
             self._client = redis_client

@@ -71,6 +71,12 @@ class MaskRequest(BaseModel):
         default=None,
         description="Name of a custom policy created via POST /v1/policies.",
     )
+    policy: PiiCloakPolicy | None = Field(
+        default=None,
+        description=(
+            "Optional inline full policy object (takes precedence over preset/policy_name)."
+        ),
+    )
     role: str | None = Field(
         default=None,
         description="Optional policy role override (e.g. 'default', 'strict', 'analytics').",
@@ -78,6 +84,18 @@ class MaskRequest(BaseModel):
     policy_override: PiiCloakPolicyOverride | None = Field(
         default=None,
         description="Optional per-request policy override merged onto the active policy.",
+    )
+    vault_id: str | None = Field(
+        default=None,
+        description=(
+            "Optional existing stateful vault_id to continue tokens across multi-turn calls."
+        ),
+    )
+    vault_envelope: str | None = Field(
+        default=None,
+        description=(
+            "Optional existing encrypted vault_envelope to continue tokens across multi-turn calls."
+        ),
     )
     min_confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     ttl_seconds: int | None = Field(
@@ -104,8 +122,11 @@ class BatchMaskRequest(BaseModel):
     items: list[Any] = Field(..., min_length=1, description="List of texts or JSON objects.")
     preset: str | None = None
     policy_name: str | None = None
+    policy: PiiCloakPolicy | None = None
     role: str | None = None
     policy_override: PiiCloakPolicyOverride | None = None
+    vault_id: str | None = None
+    vault_envelope: str | None = None
     min_confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     ttl_seconds: int | None = Field(default=None, ge=10, le=86400)
     return_vault: bool = True
@@ -115,6 +136,8 @@ class BatchMaskResponse(BaseModel):
     results: list[MaskResponse]
     total_items: int
     total_entities_detected: int
+    vault_id: str | None = None
+    vault_envelope: str | None = None
 
 
 class UnmaskRequest(BaseModel):
