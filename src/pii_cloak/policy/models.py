@@ -51,6 +51,14 @@ class PiiCloakPolicy(BaseModel):
     fields: dict[str, FieldRuleInput] = Field(default_factory=dict)
     entities: dict[str, EntityPolicyAction] = Field(default_factory=dict)
     roles: dict[str, RolePolicyOverride] = Field(default_factory=dict)
+    allowlist_values: list[str] = Field(
+        default_factory=list,
+        description="Exact values (case-insensitive) to skip when masking/tokenizing.",
+    )
+    allowlist_email_domains: list[str] = Field(
+        default_factory=list,
+        description="Email domains (e.g. 'ourcompany.com') to leave unmasked.",
+    )
 
 
 class PiiCloakPolicyOverride(BaseModel):
@@ -61,3 +69,5 @@ class PiiCloakPolicyOverride(BaseModel):
     fields: dict[str, FieldRuleInput] | None = None
     entities: dict[str, EntityPolicyAction] | None = None
     roles: dict[str, RolePolicyOverride] | None = None
+    allowlist_values: list[str] | None = None
+    allowlist_email_domains: list[str] | None = None

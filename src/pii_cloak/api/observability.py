@@ -55,9 +55,10 @@ def safe_audit_summary(
     tenant_id: str,
     stats: RedactionStats,
     duration_ms: float,
+    request_id: str | None = None,
 ) -> dict[str, Any]:
     """Builds a strictly zero-PII audit dictionary safe for log aggregators."""
-    return {
+    summary: dict[str, Any] = {
         "event": "pii_cloak_operation",
         "endpoint": endpoint,
         "tenant_id": tenant_id,
@@ -69,3 +70,6 @@ def safe_audit_summary(
         "tokenized_fields": stats.tokenized_fields,
         "duration_ms": round(duration_ms, 2),
     }
+    if request_id:
+        summary["request_id"] = request_id
+    return summary

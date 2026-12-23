@@ -83,6 +83,29 @@ class MaskingEngine:
         base = policy or (load_preset_policy(preset) if preset else self.default_policy)
         return merge_policy(base, override)
 
+    @staticmethod
+    def _is_allowlisted(value: str, label: str, policy: PiiCloakPolicy) -> bool:
+        if not policy.allowlist_values and not policy.allowlist_email_domains:
+            return False
+        normalized = value.strip().lower()
+        if not normalized:
+            return False
+        if policy.allowlist_values and any(
+            v.strip().lower() == normalized for v in policy.allowlist_values if v.strip()
+        ):
+            return True
+        if (
+            label == "EMAIL"
+            and "@" in normalized
+            and policy.allowlist_email_domains
+        ):
+            domain = normalized.rsplit("@", 1)[1]
+            for allowed in policy.allowlist_email_domains:
+                clean = allowed.strip().lower().lstrip("@")
+                if clean and domain == clean:
+                    return True
+        return False
+
     def _mask_string(
         self,
         text: str,
@@ -107,6 +130,10 @@ class MaskingEngine:
         for entity in entities:
             parts.append(text[cursor : entity.start])
             label = entity.entity_label
+            if self._is_allowlisted(entity.value, label, policy):
+                parts.append(entity.value)
+                cursor = entity.end
+                continue
             action = resolve_entity_policy(policy, label, role)
 
             if action == EntityPolicyAction.ALLOW:
@@ -228,10 +255,13 @@ class MaskingEngine:
                 if rule.action == FieldPolicyAction.TOKENIZE:
                     if isinstance(val, str) and val.strip():
                         label = self._infer_field_entity(key_str, rule.entity_type)
-                        result[key_str] = session.register(label, val)
-                        stats.tokenized_fields += 1
-                        stats.total_entities += 1
-                        stats.by_type[label] = stats.by_type.get(label, 0) + 1
+                        if self._is_allowlisted(val, label, policy):
+                            result[key_str] = val
+                        else:
+                            result[key_str] = session.register(label, val)
+                            stats.tokenized_fields += 1
+                            stats.total_entities += 1
+                            stats.by_type[label] = stats.by_type.get(label, 0) + 1
                     else:
                         result[key_str] = self._mask_recursive(
                             val,
@@ -281,10 +311,28 @@ class MaskingEngine:
         ttl_seconds: int = 300,
         return_vault: bool = True,
         session: TokenSession | None = None,
+        vault_id: str | None = None,
+        vault_envelope: str | None = None,
     ) -> MaskResult:
-        """Masks free text or structured JSON and optionally persists/seals the token vault."""
+        """Masks free text or structured JSON and optionally persists/seals the token vault.
+
+        Pass `session`, `vault_id`, or `vault_envelope` to continue an existing token session
+        across multi-turn or multi-tool calls without token collisions.
+        """
         active_policy = self._effective_policy(policy=policy, preset=preset, override=override)
-        active_session = session or TokenSession()
+        if session is not None:
+            active_session = session
+        elif vault_id is not None or vault_envelope is not None:
+            existing_mapping = self._resolve_mapping(
+                vault_id=vault_id,
+                vault_envelope=vault_envelope,
+                session=None,
+                tenant_id=tenant_id,
+                burn_after_read=False,
+            )
+            active_session = TokenSession(initial_mapping=existing_mapping)
+        else:
+            active_session = TokenSession()
         stats = RedactionStats()
 
         masked = self._mask_recursive(
@@ -296,24 +344,24 @@ class MaskingEngine:
             min_confidence=min_confidence,
         )
 
-        vault_id: str | None = None
-        vault_envelope: str | None = None
+        out_vault_id: str | None = None
+        out_vault_envelope: str | None = None
         if return_vault and active_session.size > 0:
             mapping = active_session.export_mapping()
             if self.vault_store is not None:
-                vault_id = self.vault_store.save(
+                out_vault_id = self.vault_store.save(
                     mapping, tenant_id=tenant_id, ttl_seconds=ttl_seconds
                 )
             elif self.envelope_vault is not None:
-                vault_envelope = self.envelope_vault.seal(
+                out_vault_envelope = self.envelope_vault.seal(
                     mapping, tenant_id=tenant_id, ttl_seconds=ttl_seconds
                 )
 
         return MaskResult(
             masked=masked,
             stats=stats,
-            vault_id=vault_id,
-            vault_envelope=vault_envelope,
+            vault_id=out_vault_id,
+            vault_envelope=out_vault_envelope,
             entities_detected=stats.total_entities,
         )
 

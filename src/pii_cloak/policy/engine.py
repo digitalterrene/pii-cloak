@@ -63,6 +63,14 @@ def merge_policy(
         fields={**base.fields, **(override.fields or {})},
         entities={**base.entities, **(override.entities or {})},
         roles={**base.roles, **(override.roles or {})},
+        allowlist_values=list(
+            dict.fromkeys([*base.allowlist_values, *(override.allowlist_values or [])])
+        ),
+        allowlist_email_domains=list(
+            dict.fromkeys(
+                [*base.allowlist_email_domains, *(override.allowlist_email_domains or [])]
+            )
+        ),
     )
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -42,8 +43,9 @@ from pii_cloak.config import Settings, get_settings
 from pii_cloak.engine import MaskingEngine
 from pii_cloak.policy.engine import AVAILABLE_PRESETS, load_preset_policy
 from pii_cloak.policy.models import PiiCloakPolicy
+from pii_cloak.policy.store import InMemoryPolicyStore, PolicyStore, RedisPolicyStore
 from pii_cloak.recognizers.registry import RecognizerRegistry
-from pii_cloak.vault.base import VaultStore
+from pii_cloak.vault.base import TokenSession, VaultStore
 from pii_cloak.vault.envelope import EncryptedEnvelopeVault, VaultEnvelopeError
 from pii_cloak.vault.memory import InMemoryVaultStore
 from pii_cloak.vault.redis_vault import RedisVaultStore
@@ -72,15 +74,21 @@ def build_engine_from_settings(settings: Settings) -> MaskingEngine:
     vault_store: VaultStore | None = None
     envelope_vault: EncryptedEnvelopeVault | None = None
 
+    previous_keys = tuple(settings.parsed_vault_previous_keys)
+
     if settings.vault_backend == "memory":
         vault_store = InMemoryVaultStore()
     elif settings.vault_backend == "redis":
         vault_store = RedisVaultStore(
             settings.redis_url,
             secret_key=settings.vault_secret_key,
+            previous_keys=previous_keys,
         )
     else:
-        envelope_vault = EncryptedEnvelopeVault(settings.vault_secret_key)
+        envelope_vault = EncryptedEnvelopeVault(
+            settings.vault_secret_key,
+            previous_keys=previous_keys,
+        )
 
     return MaskingEngine(
         registry=registry,
@@ -108,21 +116,31 @@ def _validate_payload_size(payload: Any, max_chars: int) -> None:
             )
 
 
+def _build_policy_store_from_settings(settings: Settings) -> PolicyStore:
+    if settings.vault_backend == "redis":
+        return RedisPolicyStore(settings.redis_url)
+    return InMemoryPolicyStore()
+
+
 def create_app(
     *,
     settings: Settings | None = None,
     engine: MaskingEngine | None = None,
+    policy_store: PolicyStore | None = None,
 ) -> FastAPI:
     """Creates a configured FastAPI application instance."""
     active_settings = settings or get_settings()
     configure_logging(active_settings.log_level)
+    docs_enabled = active_settings.enable_api_docs
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings = active_settings
         app.state.engine = engine or build_engine_from_settings(active_settings)
-        if not hasattr(app.state, "custom_policies"):
-            app.state.custom_policies = {}
+        if not hasattr(app.state, "policy_store"):
+            app.state.policy_store = policy_store or _build_policy_store_from_settings(
+                active_settings
+            )
         logger.info(
             "PII Cloak started (env=%s, vault_backend=%s, recognizers=%d)",
             active_settings.env,
@@ -139,11 +157,14 @@ def create_app(
             "policies, AES-256-GCM encrypted vaults, and chunk-safe streaming detokenization.\n\n"
             "**Interactive API Docs:** `/reference` (Scalar) · `/docs` (Swagger UI) · `/redoc`"
         ),
+        docs_url="/docs" if docs_enabled else None,
+        redoc_url="/redoc" if docs_enabled else None,
+        openapi_url="/openapi.json" if docs_enabled else None,
         lifespan=lifespan,
     )
     app.state.settings = active_settings
     app.state.engine = engine or build_engine_from_settings(active_settings)
-    app.state.custom_policies = {}
+    app.state.policy_store = policy_store or _build_policy_store_from_settings(active_settings)
 
     if active_settings.parsed_cors_origins:
         app.add_middleware(
@@ -151,15 +172,20 @@ def create_app(
             allow_origins=active_settings.parsed_cors_origins,
             allow_credentials=False,
             allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-            allow_headers=["Authorization", "Content-Type", "X-Tenant-ID"],
+            allow_headers=["Authorization", "Content-Type", "X-Tenant-ID", "X-Request-ID"],
+            expose_headers=["X-Request-ID"],
         )
 
     @app.middleware("http")
     async def metrics_middleware(request: Request, call_next: Any) -> Response:
+        incoming_req_id = request.headers.get("X-Request-ID", "").strip()
+        request_id = incoming_req_id[:128] if incoming_req_id else str(uuid.uuid4())
+        request.state.request_id = request_id
         start = time.perf_counter()
         response: Response = await call_next(request)
         elapsed = time.perf_counter() - start
         path = request.url.path
+        response.headers["X-Request-ID"] = request_id
         REQUEST_COUNT.labels(endpoint=path, status_code=str(response.status_code)).inc()
         REQUEST_LATENCY.labels(endpoint=path).observe(elapsed)
         return response
@@ -168,9 +194,9 @@ def create_app(
         eng: MaskingEngine = request.app.state.engine
         return eng
 
-    def get_tenant_policies(request: Request, tenant_id: str) -> dict[str, PiiCloakPolicy]:
-        store: dict[str, dict[str, PiiCloakPolicy]] = request.app.state.custom_policies
-        return store.setdefault(tenant_id, {})
+    def get_policy_store(request: Request) -> PolicyStore:
+        store: PolicyStore = request.app.state.policy_store
+        return store
 
     def resolve_named_policy(
         request: Request,
@@ -180,9 +206,9 @@ def create_app(
         if not policy_name:
             return None
         clean = policy_name.strip().lower()
-        tenant_map = get_tenant_policies(request, tenant_id)
-        if clean in tenant_map:
-            return tenant_map[clean]
+        found = get_policy_store(request).get(tenant_id, clean)
+        if found is not None:
+            return found
         if clean in AVAILABLE_PRESETS:
             return load_preset_policy(clean)
         raise HTTPException(
@@ -192,14 +218,16 @@ def create_app(
 
     # ---- Interactive API Reference (Scalar) ----
 
-    @app.get("/reference", include_in_schema=False)
-    def scalar_api_reference() -> HTMLResponse:
-        from scalar_fastapi import get_scalar_api_reference
+    if docs_enabled:
 
-        return get_scalar_api_reference(
-            openapi_url=app.openapi_url or "/openapi.json",
-            title=f"{app.title} — Interactive Reference",
-        )
+        @app.get("/reference", include_in_schema=False)
+        def scalar_api_reference() -> HTMLResponse:
+            from scalar_fastapi import get_scalar_api_reference
+
+            return get_scalar_api_reference(
+                openapi_url=app.openapi_url or "/openapi.json",
+                title=f"{app.title} — Interactive Reference",
+            )
 
     # ---- Health & Observability ----
 
@@ -260,21 +288,29 @@ def create_app(
     ) -> MaskResponse:
         _validate_payload_size(body.payload, active_settings.max_text_length)
         eng = get_engine(request)
-        custom_policy = resolve_named_policy(request, tenant.tenant_id, body.policy_name)
+        active_policy = body.policy or resolve_named_policy(
+            request, tenant.tenant_id, body.policy_name
+        )
         start = time.perf_counter()
         try:
             result = eng.mask(
                 body.payload,
-                policy=custom_policy,
-                preset=None if custom_policy else body.preset,
+                policy=active_policy,
+                preset=None if active_policy else body.preset,
                 override=body.policy_override,
                 role=body.role,
                 min_confidence=body.min_confidence,
                 tenant_id=tenant.tenant_id,
                 ttl_seconds=body.ttl_seconds or active_settings.vault_ttl_seconds,
                 return_vault=body.return_vault,
+                vault_id=body.vault_id,
+                vault_envelope=body.vault_envelope,
             )
-        except ValueError as exc:
+        except KeyError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Vault not found or expired."
+            ) from exc
+        except (VaultEnvelopeError, ValueError) as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
         record_redaction_metrics(result.stats)
@@ -286,6 +322,7 @@ def create_app(
                     tenant_id=tenant.tenant_id,
                     stats=result.stats,
                     duration_ms=(time.perf_counter() - start) * 1000,
+                    request_id=getattr(request.state, "request_id", None),
                 )
             ),
         )
@@ -308,8 +345,33 @@ def create_app(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Batch exceeds max_batch_size ({active_settings.max_batch_size}).",
             )
+        _validate_payload_size(body.items, active_settings.max_text_length)
         eng = get_engine(request)
-        custom_policy = resolve_named_policy(request, tenant.tenant_id, body.policy_name)
+        active_policy = body.policy or resolve_named_policy(
+            request, tenant.tenant_id, body.policy_name
+        )
+        ttl_seconds = body.ttl_seconds or active_settings.vault_ttl_seconds
+        continuing = body.vault_id is not None or body.vault_envelope is not None
+        shared_session: TokenSession | None = None
+        if continuing:
+            try:
+                existing_mapping = eng._resolve_mapping(
+                    vault_id=body.vault_id,
+                    vault_envelope=body.vault_envelope,
+                    session=None,
+                    tenant_id=tenant.tenant_id,
+                    burn_after_read=False,
+                )
+                shared_session = TokenSession(initial_mapping=existing_mapping)
+            except KeyError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND, detail="Vault not found or expired."
+                ) from exc
+            except (VaultEnvelopeError, ValueError) as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+                ) from exc
+
         responses: list[MaskResponse] = []
         total_detected = 0
         for item in body.items:
@@ -317,14 +379,15 @@ def create_app(
             try:
                 res = eng.mask(
                     item,
-                    policy=custom_policy,
-                    preset=None if custom_policy else body.preset,
+                    policy=active_policy,
+                    preset=None if active_policy else body.preset,
                     override=body.policy_override,
                     role=body.role,
                     min_confidence=body.min_confidence,
                     tenant_id=tenant.tenant_id,
-                    ttl_seconds=body.ttl_seconds or active_settings.vault_ttl_seconds,
-                    return_vault=body.return_vault,
+                    ttl_seconds=ttl_seconds,
+                    return_vault=body.return_vault if not continuing else False,
+                    session=shared_session,
                 )
             except ValueError as exc:
                 raise HTTPException(
@@ -341,10 +404,29 @@ def create_app(
                     vault_envelope=res.vault_envelope,
                 )
             )
+
+        merged_vault_id: str | None = None
+        merged_vault_envelope: str | None = None
+        if shared_session is not None and body.return_vault and shared_session.size > 0:
+            merged_mapping = shared_session.export_mapping()
+            if eng.vault_store is not None:
+                merged_vault_id = eng.vault_store.save(
+                    merged_mapping, tenant_id=tenant.tenant_id, ttl_seconds=ttl_seconds
+                )
+            elif eng.envelope_vault is not None:
+                merged_vault_envelope = eng.envelope_vault.seal(
+                    merged_mapping, tenant_id=tenant.tenant_id, ttl_seconds=ttl_seconds
+                )
+            for item_res in responses:
+                item_res.vault_id = merged_vault_id
+                item_res.vault_envelope = merged_vault_envelope
+
         return BatchMaskResponse(
             results=responses,
             total_items=len(responses),
             total_entities_detected=total_detected,
+            vault_id=merged_vault_id,
+            vault_envelope=merged_vault_envelope,
         )
 
     @app.post("/v1/unmask", response_model=UnmaskResponse, tags=["PII & NER"])
@@ -382,10 +464,24 @@ def create_app(
         request: Request,
         tenant: TenantContext = Depends(require_tenant),  # noqa: B008
     ) -> StreamingResponse:
+        """Detokenizes a batch of ordered stream chunks and streams NDJSON deltas.
+
+        Note: This endpoint accepts `chunks: list[str]` in a single POST body. For live
+        token-by-token in-process streaming, use `engine.create_stream_detokenizer()`.
+        """
         if not body.vault_id and not body.vault_envelope:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Provide either 'vault_id' or 'vault_envelope'.",
+            )
+        total_chunk_chars = sum(len(chunk) for chunk in body.chunks)
+        if total_chunk_chars > active_settings.max_text_length:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=(
+                    f"Stream chunks exceed maximum allowed length "
+                    f"({active_settings.max_text_length} characters)."
+                ),
             )
         eng = get_engine(request)
         try:
@@ -466,10 +562,9 @@ def create_app(
         request: Request,
         tenant: TenantContext = Depends(require_tenant),  # noqa: B008
     ) -> PolicyListResponse:
-        tenant_map = get_tenant_policies(request, tenant.tenant_id)
         return PolicyListResponse(
             presets=list(AVAILABLE_PRESETS),
-            custom_policies=list(tenant_map.values()),
+            custom_policies=get_policy_store(request).list(tenant.tenant_id),
         )
 
     @app.post(
@@ -489,14 +584,14 @@ def create_app(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Policy name must be non-empty and cannot overwrite a built-in preset.",
             )
-        tenant_map = get_tenant_policies(request, tenant.tenant_id)
-        if clean in tenant_map:
+        store = get_policy_store(request)
+        if store.get(tenant.tenant_id, clean) is not None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"Policy '{clean}' already exists. Use PUT /v1/policies/{clean} to update.",
             )
         stored = policy.model_copy(update={"name": clean})
-        tenant_map[clean] = stored
+        store.set(tenant.tenant_id, clean, stored)
         return stored
 
     @app.get("/v1/policies/{policy_name}", response_model=PiiCloakPolicy, tags=["Policies"])
@@ -523,14 +618,14 @@ def create_app(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Built-in presets are immutable. Create a custom policy instead.",
             )
-        tenant_map = get_tenant_policies(request, tenant.tenant_id)
-        if clean not in tenant_map:
+        store = get_policy_store(request)
+        if store.get(tenant.tenant_id, clean) is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Custom policy '{clean}' not found.",
             )
         updated = policy.model_copy(update={"name": clean})
-        tenant_map[clean] = updated
+        store.set(tenant.tenant_id, clean, updated)
         return updated
 
     @app.delete("/v1/policies/{policy_name}", tags=["Policies"])
@@ -545,8 +640,7 @@ def create_app(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Built-in presets cannot be deleted.",
             )
-        tenant_map = get_tenant_policies(request, tenant.tenant_id)
-        deleted = tenant_map.pop(clean, None) is not None
+        deleted = get_policy_store(request).delete(tenant.tenant_id, clean)
         if not deleted:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,

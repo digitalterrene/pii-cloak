@@ -21,6 +21,13 @@ SENSITIVE_JSON_KEY_MAP: dict[str, EntityType] = {
     "emailaddress": EntityType.EMAIL,
     "workemail": EntityType.EMAIL,
     "personalemail": EntityType.EMAIL,
+    "clientemail": EntityType.EMAIL,
+    "sender": EntityType.EMAIL,
+    "recipient": EntityType.EMAIL,
+    "from": EntityType.EMAIL,
+    "to": EntityType.EMAIL,
+    "cc": EntityType.EMAIL,
+    "bcc": EntityType.EMAIL,
     "phone": EntityType.PHONE,
     "phonenumber": EntityType.PHONE,
     "mobile": EntityType.PHONE,
@@ -42,8 +49,16 @@ SENSITIVE_JSON_KEY_MAP: dict[str, EntityType] = {
     "dob": EntityType.DOB,
     "birthdate": EntityType.DOB,
     "idnumber": EntityType.SA_ID,
+    "identitynumber": EntityType.SA_ID,
+    "idno": EntityType.SA_ID,
     "nationalid": EntityType.SA_ID,
     "said": EntityType.SA_ID,
+    "taxnumber": EntityType.TAX_ID,
+    "vatnumber": EntityType.TAX_ID,
+    "payeref": EntityType.TAX_ID,
+    "accountnumber": EntityType.BANK_ACCOUNT,
+    "bankaccount": EntityType.BANK_ACCOUNT,
+    "branchcode": EntityType.BANK_ACCOUNT,
     "passportnumber": EntityType.PASSPORT,
     "ssn": EntityType.SSN,
     "iban": EntityType.IBAN,
@@ -95,7 +110,12 @@ class PhoneRecognizer:
 
 
 class ContextualPersonRecognizer:
-    """Lightweight zero-ML contextual NER for person names (triggers + honorifics)."""
+    """Lightweight zero-ML contextual NER for person names (triggers + honorifics).
+
+    Note: This recognizer only triggers on fixed introduction phrases, salutations, and
+    honorific prefixes (e.g. "My name is ...", "Dr. ..."). For free-form unstructured prose
+    names without context triggers, enable the optional `[spacy]` or `[gliner]` NER extra.
+    """
 
     name = "builtin.contextual_person"
     supported_entities = (EntityType.PERSON,)
@@ -250,6 +270,34 @@ def build_builtin_recognizers(
             ),
             confidence=0.84,
         ),
-        # 12. Lightweight contextual NER for person names
+        # 12. Context-anchored SA tax / SARS / VAT / PAYE reference numbers
+        RegexRecognizer(
+            name="builtin.sa_tax_ref",
+            entity_type=EntityType.TAX_ID,
+            pattern=(
+                r"\b(?:tax(?:\s+(?:no\.?|num(?:ber)?|ref(?:erence)?))?|"
+                r"sars(?:\s+(?:no\.?|num(?:ber)?|ref(?:erence)?))?|"
+                r"vat(?:\s+(?:no\.?|num(?:ber)?|reg(?:istration)?))?|"
+                r"paye(?:\s+(?:no\.?|num(?:ber)?|ref(?:erence)?))?)"
+                r"\s*[:#-]?\s*([0-9/]{8,14})\b"
+            ),
+            flags=re.IGNORECASE,
+            capture_group=1,
+            confidence=0.90,
+            validator=lambda v: sum(ch.isdigit() for ch in v) >= 8,
+        ),
+        # 13. Context-anchored bank account numbers
+        RegexRecognizer(
+            name="builtin.bank_account",
+            entity_type=EntityType.BANK_ACCOUNT,
+            pattern=(
+                r"\b(?:bank\s+)?account(?:\s+(?:no\.?|num(?:ber)?|#))?"
+                r"\s*[:#-]?\s*(\d{7,16})\b"
+            ),
+            flags=re.IGNORECASE,
+            capture_group=1,
+            confidence=0.88,
+        ),
+        # 14. Lightweight contextual NER for person names
         ContextualPersonRecognizer(),
     ]
