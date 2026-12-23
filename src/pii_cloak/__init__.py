@@ -36,7 +36,7 @@ from pii_cloak.vault import (
     VaultStore,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "AVAILABLE_PRESETS",
